@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Enhanced User Profile Manager</title>
+<style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #f9f9f9; }
+    h1 { text-align: center; }
+    form { display: flex; flex-direction: column; max-width: 400px; margin: auto; background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px #ccc; }
+    form input { margin-bottom: 10px; padding: 8px; font-size: 16px; }
+    form button { padding: 10px; font-size: 16px; cursor: pointer; }
+    .avatar-preview { width: 80px; height: 80px; border-radius: 50%; margin-bottom: 10px; object-fit: cover; align-self: center; }
+    .profiles { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 30px; justify-content: center; }
+    .profile-card { background: #fff; padding: 15px; border-radius: 10px; box-shadow: 0 0 5px #aaa; width: 200px; text-align: center; position: relative; cursor: grab; }
+    .profile-card img { width: 80px; height: 80px; border-radius: 50%; margin-bottom: 10px; }
+    .profile-card button { margin: 5px; padding: 5px 10px; font-size: 14px; cursor: pointer; }
+    .dragging { opacity: 0.5; border: 2px dashed #333; }
+</style>
+</head>
+<body>
+
+<h1>Enhanced User Profile Manager</h1>
+
+<form id="profileForm">
+    <img src="Images/Profile.webp" alt="Avatar Preview" class="avatar-preview" id="avatarPreview">
+    <input type="text" id="name" placeholder="Name" required>
+    <input type="email" id="email" placeholder="Email" required>
+    <input type="text" id="avatar" placeholder="Avatar URL" required>
+    <button type="submit">Add Profile</button>
+</form>
+
+<div class="profiles" id="profilesContainer"></div>
+
+<script>
+// Select elements
+const profileForm = document.getElementById('profileForm');
+const nameInput = document.getElementById('name');
+const emailInput = document.getElementById('email');
+const avatarInput = document.getElementById('avatar');
+const profilesContainer = document.getElementById('profilesContainer');
+const avatarPreview = document.getElementById('avatarPreview');
+
+let profiles = JSON.parse(localStorage.getItem('profiles')) || [];
+
+// Update live avatar preview
+avatarInput.addEventListener('input', () => {
+    avatarPreview.src = avatarInput.value || '';
+});
+
+// Render profiles
+function renderProfiles() {
+    profilesContainer.innerHTML = '';
+    profiles.forEach((profile, index) => {
+        const card = document.createElement('div');
+        card.className = 'profile-card';
+        card.setAttribute('draggable', true);
+        card.dataset.index = index;
+        card.innerHTML = `
+            <img src="${profile.avatar}" alt="${profile.name}">
+            <h3>${profile.name}</h3>
+            <p>${profile.email}</p>
+            <button onclick="editProfile(${index})">Edit</button>
+            <button onclick="deleteProfile(${index})">Delete</button>
+        `;
+        addDragEvents(card);
+        profilesContainer.appendChild(card);
+    });
+}
+
+// Add or update profile
+profileForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = nameInput.value.trim();
+    const email = emailInput.value.trim();
+    const avatar = avatarInput.value.trim();
+
+    const editingIndex = profileForm.getAttribute('data-editing-index');
+
+    if (editingIndex !== null) {
+        profiles[editingIndex] = { name, email, avatar };
+        profileForm.removeAttribute('data-editing-index');
+    } else {
+        profiles.push({ name, email, avatar });
+    }
+
+    localStorage.setItem('profiles', JSON.stringify(profiles));
+    sessionStorage.setItem('currentProfile', JSON.stringify({ name, email, avatar }));
+
+    profileForm.reset();
+    avatarPreview.src = '';
+    renderProfiles();
+});
+
+// Edit profile
+function editProfile(index) {
+    const profile = profiles[index];
+    nameInput.value = profile.name;
+    emailInput.value = profile.email;
+    avatarInput.value = profile.avatar;
+    avatarPreview.src = profile.avatar;
+    profileForm.setAttribute('data-editing-index', index);
+}
+
+// Delete profile
+function deleteProfile(index) {
+    if (confirm('Are you sure you want to delete this profile?')) {
+        profiles.splice(index, 1);
+        localStorage.setItem('profiles', JSON.stringify(profiles));
+        renderProfiles();
+    }
+}
+
+// Drag-and-drop functionality
+let draggedCard = null;
+
+function addDragEvents(card) {
+    card.addEventListener('dragstart', (e) => {
+        draggedCard = card;
+        card.classList.add('dragging');
+    });
+
+    card.addEventListener('dragend', (e) => {
+        draggedCard = null;
+        card.classList.remove('dragging');
+        localStorage.setItem('profiles', JSON.stringify(profiles)); // Save order
+    });
+
+    card.addEventListener('dragover', (e) => e.preventDefault());
+
+    card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const targetIndex = Number(card.dataset.index);
+        const draggedIndex = Number(draggedCard.dataset.index);
+        if (draggedIndex === targetIndex) return;
+        // Swap profiles
+        const temp = profiles[draggedIndex];
+        profiles.splice(draggedIndex, 1);
+        profiles.splice(targetIndex, 0, temp);
+        renderProfiles();
+    });
+}
+
+// Initial render
+renderProfiles();
+</script>
+
+</body>
+</html>
